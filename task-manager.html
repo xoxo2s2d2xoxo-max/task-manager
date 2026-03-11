@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>タスク抽出 × カレンダー</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --accent: #00e5a0;
+    --accent2: #ff6b35;
+    --text: #f0f0f0;
+    --text-muted: #888;
+    --high: #ff4757;
+    --mid: #ffa502;
+    --low: #2ed573;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+
+  header {
+    padding: 20px 20px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .tagline {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* API Key Setup */
+  .setup-card {
+    margin: 20px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .setup-title {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+
+  .setup-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .setup-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: 'Space Mono', monospace;
+    outline: none;
+  }
+
+  .setup-input:focus { border-color: var(--accent); }
+
+  .btn-save {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+  .status-dot.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  /* Voice Section */
+  .section {
+    margin: 16px 16px 0;
+  }
+
+  .section-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .voice-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .mic-btn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-size: 26px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 12px;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .mic-btn.recording {
+    background: var(--accent);
+    color: #000;
+    animation: pulse 1.2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,229,160,0.4); }
+    50% { box-shadow: 0 0 0 14px rgba(0,229,160,0); }
+  }
+
+  .voice-status {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  .transcript-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 70px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .transcript-box:empty::before {
+    content: "ここに音声テキストが表示されます...";
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .or-divider {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    margin: 10px 0;
+  }
+
+  .text-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    outline: none;
+    resize: none;
+    line-height: 1.6;
+  }
+
+  .text-input:focus { border-color: var(--accent); }
+  .text-input::placeholder { color: var(--text-muted); }
+
+  .extract-btn {
+    width: 100%;
+    margin-top: 12px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .extract-btn:disabled { opacity: 0.4; cursor: default; }
+  .extract-btn:not(:disabled):active { opacity: 0.8; }
+
+  /* Loading */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .spinner {
+    width: 24px; height: 24px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 8px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Tasks */
+  .tasks-area { display: none; }
+
+  .tasks-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .tasks-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .add-all-btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+
+  .task-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .task-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .task-card.priority-high::before { background: var(--high); }
+  .task-card.priority-mid::before { background: var(--mid); }
+  .task-card.priority-low::before { background: var(--low); }
+
+  .task-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .task-title {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .priority-badge {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    padding: 3px 8px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+
+  .priority-high .priority-badge { background: rgba(255,71,87,0.2); color: var(--high); }
+  .priority-mid .priority-badge { background: rgba(255,165,2,0.2); color: var(--mid); }
+  .priority-low .priority-badge { background: rgba(46,213,115,0.2); color: var(--low); }
+
+  .task-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .meta-item {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .task-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-calendar {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .btn-calendar:active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .btn-calendar.added { background: rgba(0,229,160,0.15); color: var(--accent); border-color: var(--accent); }
+
+  .btn-delete {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 999;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Google Calendar Setup Info */
+  .gcal-info {
+    margin: 16px 16px 0;
+    background: rgba(0,229,160,0.05);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .gcal-info-title {
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .gcal-info-text {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .gcal-info-text a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .gcal-link-btn {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    background: var(--surface2);
+    border: 1px solid rgba(0,229,160,0.3);
+    color: var(--accent);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 13px;
+    text-align: center;
+    text-decoration: none;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">🐟 TaskVoice</div>
+    <div class="tagline">話すだけでタスク整理</div>
+  </div>
+</header>
+
+<!-- API Key Setup -->
+<div class="setup-card">
+  <div class="setup-title">⚙ CLAUDE API KEY</div>
+  <div class="setup-row">
+    <div class="status-dot" id="apiDot"></div>
+    <input type="password" class="setup-input" id="apiKeyInput" placeholder="sk-ant-api03-..." />
+    <button class="btn-save" onclick="saveApiKey()">保存</button>
+  </div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">
+    ※ APIキーは端末内にのみ保存されます
+  </div>
+</div>
+
+<!-- Google Calendar Info -->
+<div class="gcal-info">
+  <div class="gcal-info-title">📅 Googleカレンダー連携について</div>
+  <div class="gcal-info-text">
+    タスクをGoogleカレンダーに追加するには、下のボタンからカレンダーリンクを開いてください。<br>
+    タスク抽出後、各タスクの「カレンダーに追加」ボタンで自動的にGoogleカレンダーの新規予定画面が開きます。
+  </div>
+</div>
+
+<!-- Voice / Text Input -->
+<div class="section" style="margin-top:16px;">
+  <div class="section-label">📝 会話・メモを入力</div>
+  <div class="voice-area">
+    <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎤</button>
+    <div class="voice-status" id="voiceStatus">タップして音声入力</div>
+    <div class="transcript-box" id="transcriptBox"></div>
+    <div class="or-divider">― または直接入力 ―</div>
+    <textarea class="text-input" id="textInput" rows="4"
+      placeholder="例：明日の14時までに寿司屋のメニュー表を更新して、木曜日に仕入れ先に連絡する、来週中に求人票を完成させたい"></textarea>
+    <button class="extract-btn" id="extractBtn" onclick="extractTasks()">
+      🔍 タスクを抽出する
+    </button>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  AIがタスクを分析中...
+</div>
+
+<!-- Tasks -->
+<div class="section tasks-area" id="tasksArea">
+  <div class="tasks-header">
+    <div>
+      <div class="section-label">抽出されたタスク</div>
+      <div class="tasks-count" id="tasksCount"></div>
+    </div>
+    <button class="add-all-btn" onclick="addAllToCalendar()">📅 全てカレンダーへ</button>
+  </div>
+  <div id="tasksList"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let apiKey = localStorage.getItem('claude_api_key') || '';
+let tasks = [];
+let recognition = null;
+let isRecording = false;
+
+// Init
+window.onload = () => {
+  if (apiKey) {
+    document.getElementById('apiKeyInput').value = '••••••••••••••••';
+    document.getElementById('apiDot').classList.add('on');
+  }
+  setupSpeechRecognition();
+};
+
+function saveApiKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val || val.startsWith('•')) return;
+  apiKey = val;
+  localStorage.setItem('claude_api_key', val);
+  document.getElementById('apiKeyInput').value = '••••••••••••••••';
+  document.getElementById('apiDot').classList.add('on');
+  showToast('APIキーを保存しました ✓');
+}
+
+// Speech Recognition
+function setupSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    document.getElementById('voiceStatus').textContent = '※ このブラウザは音声入力非対応です';
+    document.getElementById('micBtn').disabled = true;
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'ja-JP';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const box = document.getElementById('transcriptBox');
+    const existing = box.dataset.final || '';
+    box.textContent = existing + final + interim;
+    if (final) box.dataset.final = existing + final;
+  };
+
+  recognition.onend = () => {
+    if (isRecording) recognition.start();
+  };
+}
+
+function toggleRecording() {
+  if (!recognition) return;
+  const btn = document.getElementById('micBtn');
+  const status = document.getElementById('voiceStatus');
+  if (!isRecording) {
+    isRecording = true;
+    btn.classList.add('recording');
+    btn.textContent = '⏹';
+    status.textContent = '録音中... タップで停止';
+    document.getElementById('transcriptBox').dataset.final = '';
+    document.getElementById('transcriptBox').textContent = '';
+    recognition.start();
+  } else {
+    isRecording = false;
+    btn.classList.remove('recording');
+    btn.textContent = '🎤';
+    status.textContent = 'タップして音声入力';
+    recognition.stop();
+    // copy to textarea
+    const text = document.getElementById('transcriptBox').textContent;
+    if (text) document.getElementById('textInput').value = text;
+  }
+}
+
+// Extract Tasks
+async function extractTasks() {
+  const text = document.getElementById('textInput').value.trim()
+    || document.getElementById('transcriptBox').textContent.trim();
+
+  if (!text) { showToast('テキストを入力してください'); return; }
+  if (!apiKey) { showToast('APIキーを設定してください'); return; }
+
+  document.getElementById('extractBtn').disabled = true;
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('tasksArea').style.display = 'none';
+
+  const today = new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: `今日の日付は${today}です。以下の会話やメモからタスクを抽出してください。
+
+必ずJSONのみを返してください（説明文不要）。形式：
+{"tasks":[{"title":"タスク名","deadline":"YYYY-MM-DDTHH:MM（不明な場合はnull）","priority":"high|mid|low","note":"補足（あれば）"}]}
+
+優先度の判断基準：
+- high: 「急ぎ」「今日中」「明日まで」「重要」などの緊急表現
+- mid: 具体的な期限あり
+- low: 「いつか」「余裕があれば」など
+
+テキスト：
+${text}`
+        }]
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const content = data.content[0].text;
+    const clean = content.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    tasks = parsed.tasks || [];
+    renderTasks();
+  } catch (err) {
+    showToast('エラー: ' + (err.message || '抽出に失敗しました'));
+    console.error(err);
+  } finally {
+    document.getElementById('extractBtn').disabled = false;
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+function renderTasks() {
+  const list = document.getElementById('tasksList');
+  list.innerHTML = '';
+  document.getElementById('tasksCount').textContent = `${tasks.length}件のタスクを抽出`;
+
+  tasks.forEach((task, i) => {
+    const pLabel = { high: '🔴 高', mid: '🟡 中', low: '🟢 低' }[task.priority] || '中';
+    const pClass = { high: 'priority-high', mid: 'priority-mid', low: 'priority-low' }[task.priority] || 'priority-mid';
+
+    let deadlineText = '';
+    if (task.deadline) {
+      const d = new Date(task.deadline);
+      deadlineText = d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    const card = document.createElement('div');
+    card.className = `task-card ${pClass}`;
+    card.id = `task-${i}`;
+    card.innerHTML = `
+      <div class="task-top">
+        <div class="task-title">${task.title}</div>
+        <span class="priority-badge">${pLabel}</span>
+      </div>
+      <div class="task-meta">
+        ${deadlineText ? `<span class="meta-item">📅 ${deadlineText}</span>` : ''}
+        ${task.note ? `<span class="meta-item">📝 ${task.note}</span>` : ''}
+      </div>
+      <div class="task-actions">
+        <button class="btn-calendar" onclick="addToCalendar(${i})" id="cal-${i}">
+          📅 カレンダーに追加
+        </button>
+        <button class="btn-delete" onclick="deleteTask(${i})">🗑</button>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+
+  document.getElementById('tasksArea').style.display = 'block';
+}
+
+function addToCalendar(i) {
+  const task = tasks[i];
+  const title = encodeURIComponent(task.title);
+  let url = '';
+
+  if (task.deadline) {
+    const start = new Date(task.deadline);
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const fmt = d => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const dates = `${fmt(start)}/${fmt(end)}`;
+    url = `https://www.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}`;
+  } else {
+    const today = new Date();
+    const fmt = d => d.toISOString().split('T')[0].replace(/-/g, '');
+    url = `https://www.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${fmt(today)}/${fmt(today)}`;
+  }
+
+  if (task.note) url += `&details=${encodeURIComponent(task.note)}`;
+
+  window.open(url, '_blank');
+
+  const btn = document.getElementById(`cal-${i}`);
+  btn.textContent = '✅ 追加済み';
+  btn.classList.add('added');
+  showToast('Googleカレンダーを開きました');
+}
+
+function addAllToCalendar() {
+  tasks.forEach((_, i) => {
+    setTimeout(() => addToCalendar(i), i * 500);
+  });
+}
+
+function deleteTask(i) {
+  tasks.splice(i, 1);
+  if (tasks.length === 0) {
+    document.getElementById('tasksArea').style.display = 'none';
+  } else {
+    renderTasks();
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
